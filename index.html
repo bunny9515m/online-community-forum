@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Online Community Forum</title>
+<style>
+:root {
+  --bg: #0f1724;
+  --card: #0b1220;
+  --muted: #94a3b8;
+  --accent: #60a5fa;
+  --accent-2: #7c3aed;
+  --glass: rgba(255,255,255,0.03);
+}
+* { box-sizing: border-box; }
+body {
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  margin: 0;
+  background: linear-gradient(180deg,#061021 0%,#071428 100%);
+  color: #e6eef8;
+  min-height: 100vh;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 22px;
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+}
+.brand {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.logo {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  background: linear-gradient(135deg,var(--accent),var(--accent-2));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: #fff;
+}
+.btn {
+  background: linear-gradient(90deg,var(--accent),var(--accent-2));
+  border: none;
+  color: #fff;
+  padding: 10px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.secondary {
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.06);
+  color: var(--muted);
+  padding: 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+main {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 20px;
+  padding: 22px;
+  align-items: start;
+}
+.panel {
+  background: var(--card);
+  padding: 16px;
+  border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(2,6,23,0.6);
+}
+input, textarea, select {
+  width: 100%;
+  padding: 10px;
+  margin: 4px 0;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.04);
+  color: inherit;
+}
+label { font-size: 13px; color: var(--muted); }
+.muted { color: var(--muted); }
+.topic-item {
+  padding: 10px;
+  border-radius: 8px;
+  background: rgba(255,255,255,0.03);
+  cursor: pointer;
+  border: 1px solid rgba(255,255,255,0.02);
+  margin-bottom: 10px;
+}
+.topic-item:hover { background: rgba(255,255,255,0.08); }
+.post {
+  padding: 14px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.02);
+  border: 1px solid rgba(255,255,255,0.02);
+  margin-bottom: 10px;
+}
+.reply {
+  margin-left: 20px;
+  padding: 8px;
+  border-left: 3px solid rgba(255,255,255,0.03);
+}
+footer {
+  padding: 18px 22px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+}
+.modal-content {
+  background: var(--card);
+  padding: 20px;
+  border-radius: 12px;
+  width: 400px;
+}
+@media(max-width:800px) {
+  main { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">CF</div>
+    <div>
+      <div style="font-weight:700">Online Community Forum</div>
+      <div style="font-size:13px;color:var(--muted)">Connect. Discuss. Share.</div>
+    </div>
+  </div>
+  <div id="authSection"></div>
+</header>
+
+<main>
+  <div class="panel">
+    <h3>Topics</h3>
+    <button id="newTopicBtn" class="btn" style="width:100%">+ Create New Topic</button>
+    <div id="topicList" style="margin-top:10px;"></div>
+  </div>
+
+  <div class="panel">
+    <div id="threadPanel">
+      <h3>Welcome to the Community Forum!</h3>
+      <p class="muted">Select a topic on the left or create one to start discussing.</p>
+    </div>
+  </div>
+</main>
+
+<footer>
+  © 2025 Online Community Forum | Local Storage Demo Version
+</footer>
+
+<div id="modal" class="modal">
+  <div class="modal-content" id="modalContent"></div>
+</div>
+
+<script>
+// ===== Local Storage Keys =====
+const USERS_KEY = "forum_users";
+const TOPICS_KEY = "forum_topics";
+const SESSION_KEY = "forum_session";
+
+// ===== Utility =====
+function uid(){return Math.random().toString(36).substring(2,9);}
+function load(key){return JSON.parse(localStorage.getItem(key) || "[]");}
+function save(key,val){localStorage.setItem(key,JSON.stringify(val));}
+function getSession(){return localStorage.getItem(SESSION_KEY);}
+function setSession(id){localStorage.setItem(SESSION_KEY,id);}
+function clearSession(){localStorage.removeItem(SESSION_KEY);}
+function currentUser(){return load(USERS_KEY).find(u=>u.id===getSession());}
+
+// ===== Render Auth Section =====
+function renderAuth(){
+  const div=document.getElementById("authSection");
+  const user=currentUser();
+  div.innerHTML="";
+  if(user){
+    div.innerHTML=`<span class="muted">Hi, ${user.username}</span>
+      <button class="secondary" onclick="logout()">Logout</button>`;
+  }else{
+    div.innerHTML=`<button class="btn" onclick="showLogin()">Login</button>
+      <button class="secondary" onclick="showSignup()">Sign Up</button>`;
+  }
+}
+function logout(){clearSession();renderAuth();}
+
+// ===== Modal Handling =====
+const modal=document.getElementById("modal");
+function openModal(html){document.getElementById("modalContent").innerHTML=html;modal.style.display="flex";}
+function closeModal(){modal.style.display="none";}
+
+window.onclick=(e)=>{if(e.target===modal) closeModal();};
+
+// ===== Signup/Login =====
+function showSignup(){
+openModal(`
+<h3>Sign Up</h3>
+<label>Username</label><input id="su_user">
+<label>Email</label><input id="su_email">
+<label>Password</label><input id="su_pass" type="password">
+<button class="btn" style="margin-top:10px;width:100%" onclick="signup()">Create Account</button>
+`);
+}
+function showLogin(){
+openModal(`
+<h3>Login</h3>
+<label>Username</label><input id="li_user">
+<label>Password</label><input id="li_pass" type="password">
+<button class="btn" style="margin-top:10px;width:100%" onclick="login()">Login</button>
+`);
+}
+function signup(){
+const u={id:uid(),username:document.getElementById("su_user").value.trim(),
+email:document.getElementById("su_email").value.trim(),
+password:document.getElementById("su_pass").value};
+if(!u.username||!u.password)return alert("All fields required");
+let users=load(USERS_KEY);
+if(users.find(x=>x.username===u.username))return alert("Username exists");
+users.push(u);save(USERS_KEY,users);setSession(u.id);
+closeModal();renderAuth();
+}
+function login(){
+const user=document.getElementById("li_user").value.trim();
+const pass=document.getElementById("li_pass").value;
+const users=load(USERS_KEY);
+const found=users.find(x=>x.username===user && x.password===pass);
+if(!found)return alert("Invalid credentials");
+setSession(found.id);closeModal();renderAuth();
+}
+
+// ===== Forum =====
+function renderTopics(){
+const list=document.getElementById("topicList");
+list.innerHTML="";
+const topics=load(TOPICS_KEY);
+if(!topics.length){list.innerHTML="<p class='muted'>No topics yet.</p>";return;}
+topics.reverse().forEach(t=>{
+  const d=document.createElement("div");
+  d.className="topic-item";
+  d.innerHTML=`<strong>${t.title}</strong><br><small class='muted'>by ${t.author}</small>`;
+  d.onclick=()=>openTopic(t.id);
+  list.appendChild(d);
+});
+}
+
+function newTopic(){
+const user=currentUser();
+if(!user)return alert("Login to create a topic");
+openModal(`
+<h3>Create New Topic</h3>
+<label>Title</label><input id="topicTitle">
+<label>Post Content</label><textarea id="topicBody"></textarea>
+<button class="btn" style="margin-top:10px;width:100%" onclick="createTopic()">Create</button>
+`);
+}
+function createTopic(){
+const title=document.getElementById("topicTitle").value.trim();
+const body=document.getElementById("topicBody").value.trim();
+if(!title||!body)return alert("Please fill all fields");
+const user=currentUser();
+let topics=load(TOPICS_KEY);
+topics.push({id:uid(),title,body,author:user.username,posts:[]});
+save(TOPICS_KEY,topics);
+closeModal();renderTopics();
+}
+
+function openTopic(id){
+const topics=load(TOPICS_KEY);
+const t=topics.find(x=>x.id===id);
+if(!t)return;
+const div=document.getElementById("threadPanel");
+div.innerHTML=`<h3>${t.title}</h3>
+<p class='muted'>By ${t.author}</p>
+<p>${t.body}</p>
+<hr>
+<div id="posts"></div>
+<textarea id="reply" placeholder="Write a reply..."></textarea>
+<button class="btn" style="margin-top:5px" onclick="reply('${t.id}')">Post Reply</button>`;
+const postsDiv=document.getElementById("posts");
+if(!t.posts.length){postsDiv.innerHTML="<p class='muted'>No replies yet.</p>";}
+else{t.posts.forEach(p=>{postsDiv.innerHTML+=`<div class='post'><b>${p.author}</b>: ${p.body}</div>`});}
+}
+function reply(id){
+const user=currentUser();
+if(!user)return alert("Login to reply");
+const txt=document.getElementById("reply").value.trim();
+if(!txt)return alert("Write something");
+let topics=load(TOPICS_KEY);
+const t=topics.find(x=>x.id===id);
+t.posts.push({id:uid(),author:user.username,body:txt});
+save(TOPICS_KEY,topics);
+openTopic(id);
+}
+
+// ===== Initial Load =====
+document.getElementById("newTopicBtn").onclick=newTopic;
+renderAuth();
+renderTopics();
+</script>
+</body>
+</html>
